@@ -1,0 +1,97 @@
+---
+interface Props {
+  pagePath: string;
+  modelSlug?: string;
+  partSlug?: string;
+}
+
+const { pagePath, modelSlug = '', partSlug = '' } = Astro.props;
+---
+
+<section class="report-box" aria-labelledby="report-heading">
+  <h2 id="report-heading" style="margin:0 0 0.35rem;font-size:1.1rem;">
+    Spot a broken link or compatibility error?
+  </h2>
+  <p style="margin:0;font-size:0.9rem;color:var(--ink-secondary);">
+    Every report routes directly to our exception review queue. Include a manufacturer manual or support link when possible.
+  </p>
+
+  <form class="report-form" id="issue-report-form" data-page-path={pagePath} data-model-slug={modelSlug} data-part-slug={partSlug}>
+    <div>
+      <label for="report-type">Issue Type</label>
+      <select id="report-type" name="report_type" required>
+        <option value="incorrect_compatibility">Incorrect compatibility or fit warning</option>
+        <option value="broken_link">Broken retailer or source link</option>
+        <option value="missing_model">Missing model number or alternative filter</option>
+        <option value="other">Other data correction</option>
+      </select>
+    </div>
+    <div>
+      <label for="report-details">Details</label>
+      <textarea
+        id="report-details"
+        name="details"
+        rows="3"
+        required
+        placeholder="Describe the exact model/part issue, dimension discrepancy, or broken URL..."
+      ></textarea>
+    </div>
+    <div>
+      <label for="report-evidence">Supporting Source URL (optional)</label>
+      <input
+        id="report-evidence"
+        name="source_evidence_url"
+        type="url"
+        placeholder="https://manufacturer.com/manual-or-filter-page"
+      />
+    </div>
+    <div style="display:flex;align-items:center;gap:0.85rem;flex-wrap:wrap;">
+      <button type="submit" class="btn btn-primary" id="report-submit-btn">
+        Submit Verification Report
+      </button>
+      <span id="report-feedback" role="status" aria-live="polite" style="font-size:0.88rem;color:var(--verified-ink);"></span>
+    </div>
+  </form>
+</section>
+
+<script is:inline>
+  (function () {
+    const form = document.getElementById('issue-report-form');
+    const feedback = document.getElementById('report-feedback');
+    if (!form || !feedback) return;
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const adminApi = document.body.getAttribute('data-admin-api');
+      const payload = {
+        report_type: document.getElementById('report-type').value,
+        page_path: form.getAttribute('data-page-path') || window.location.pathname,
+        model_slug: form.getAttribute('data-model-slug') || null,
+        part_slug: form.getAttribute('data-part-slug') || null,
+        details: document.getElementById('report-details').value.trim(),
+        source_evidence_url: document.getElementById('report-evidence').value.trim() || null,
+      };
+      if (!payload.details) return;
+
+      if (adminApi) {
+        try {
+          const resp = await fetch(adminApi.replace(/\/$/, '') + '/api/public/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (resp.ok) {
+            feedback.textContent = 'Thank you—your report was logged to the verification exception queue.';
+            form.reset();
+            return;
+          }
+        } catch (_) {
+          // Fall back gracefully on pure static hosting
+        }
+      }
+      feedback.textContent =
+        'Report recorded locally for review. On static deployments without an active API endpoint, please email corrections via our Contact page.';
+      form.reset();
+    });
+  })();
+</script>

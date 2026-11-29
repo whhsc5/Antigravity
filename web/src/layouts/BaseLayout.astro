@@ -1,0 +1,220 @@
+---
+import '../styles/global.css';
+import { catalog } from '../lib/data';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  jsonAlternatePath?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  activeNav?: 'home' | 'categories' | 'brands' | 'compare' | 'guides' | 'about' | 'agents';
+}
+
+const {
+  title,
+  description,
+  canonicalPath = Astro.url.pathname,
+  jsonAlternatePath = '/api/v1/index.json',
+  jsonLd,
+  activeNav,
+} = Astro.props;
+
+const siteBase = (Astro.site?.toString() || 'https://fitledger.example').replace(/\/$/, '');
+const normalizedPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
+const canonicalUrl = `${siteBase}${normalizedPath}`;
+const jsonAlternateUrl = `${siteBase}${jsonAlternatePath.startsWith('/') ? jsonAlternatePath : `/${jsonAlternatePath}`}`;
+const fullTitle = title.includes('FitLedger') ? title : `${title} | FitLedger`;
+const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const adminApiUrl = import.meta.env.PUBLIC_ADMIN_API_URL || '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" type="application/json" href={jsonAlternateUrl} title="Machine-readable JSON representation" />
+    <link rel="alternate" type="text/plain" href={`${siteBase}/llms.txt`} title="FitLedger LLM & AI Agent Index" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content="FitLedger" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    {jsonLdList.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+  </head>
+  <body data-region={catalog.monetization.default_region} data-admin-api={adminApiUrl}>
+    <div class="status-bar" role="region" aria-label="Verification and monetization disclosure">
+      <div class="container status-bar-inner">
+        <span>
+          {catalog.monetization.active ? (
+            <>Affiliate disclosure: We may earn a commission on qualifying purchases at no extra cost to you.</>
+          ) : (
+            <>
+              <strong>Monetization inactive:</strong> Outbound retailer links are currently direct non-affiliate links while partner applications are pending.
+            </>
+          )}{' '}
+          <a href="/affiliate-disclosure/">Read disclosure</a>
+        </span>
+        <span class="mono">
+          {catalog.stats.verified_compatibility_links} verified matches &middot; Zero unverified guesses
+        </span>
+      </div>
+    </div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand-mark" id="site-logo">
+          <span class="brand-icon" aria-hidden="true">FL</span>
+          <span>FitLedger</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="/" aria-current={activeNav === 'home' ? 'page' : undefined}>Lookup</a>
+          <a href="/categories/air-purifier-filters/" aria-current={activeNav === 'categories' ? 'page' : undefined}>
+            Air Purifiers
+          </a>
+          <a href="/guides/" aria-current={activeNav === 'guides' ? 'page' : undefined}>Guides</a>
+          <a href="/agents/" aria-current={activeNav === 'agents' ? 'page' : undefined}>For Agents</a>
+          <a href="/about/" aria-current={activeNav === 'about' ? 'page' : undefined}>Methodology</a>
+          <a href="/contact/">Report Error</a>
+        </nav>
+
+        <div class="region-switch" role="group" aria-label="Select shopping region">
+          <button
+            type="button"
+            class="region-btn"
+            id="region-btn-ca"
+            data-set-region="CA"
+            aria-pressed="true"
+          >
+            Canada (CA)
+          </button>
+          <button
+            type="button"
+            class="region-btn"
+            id="region-btn-us"
+            data-set-region="US"
+            aria-pressed="false"
+          >
+            United States (US)
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-col">
+            <h4>FitLedger</h4>
+            <p style="margin:0;line-height:1.55;">
+              Independent, source-cited replacement filter and consumable compatibility ledger for North American homes. Every published recommendation links back to verifiable documentation.
+            </p>
+          </div>
+          <div class="footer-col">
+            <h4>Directory</h4>
+            <ul>
+              <li><a href="/categories/air-purifier-filters/">Air Purifier Filters</a></li>
+              <li><a href="/brands/honeywell/">Honeywell Air Purifiers</a></li>
+              <li><a href="/brands/winix/">Winix Air Purifiers</a></li>
+              <li><a href="/brands/levoit/">Levoit Air Purifiers</a></li>
+              <li><a href="/brands/coway/">Coway Airmega</a></li>
+              <li><a href="/brands/blueair/">Blueair Blue Pure</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>Reference Guides</h4>
+            <ul>
+              <li><a href="/guides/blueair-blue-pure-generation-trap/">Blueair Generation Traps</a></li>
+              <li><a href="/guides/winix-filter-a-vs-h-vs-s/">Winix Filter A vs. H vs. S</a></li>
+              <li><a href="/guides/honeywell-filter-r-pack-and-slot-guide/">Honeywell Filter R Slot Math</a></li>
+              <li><a href="/guides/oem-vs-third-party-air-purifier-filters/">OEM vs. Third-Party Filters</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>Trust & Legal</h4>
+            <ul>
+              <li><a href="/about/">Verification Standards</a></li>
+              <li><a href="/affiliate-disclosure/">Affiliate Disclosure</a></li>
+              <li><a href="/privacy/">Privacy Policy</a></li>
+              <li><a href="/contact/">Contact & Error Reports</a></li>
+              <li><a href="/sitemap.xml">XML Sitemap</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>
+            &copy; {new Date().getFullYear()} FitLedger (working name: FindMyPart). Independent compatibility reference—not affiliated with listed equipment manufacturers.
+          </span>
+          <span>
+            Catalog updated {catalog.generated_at.slice(0, 10)}
+          </span>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (function () {
+        const STORAGE_KEY = 'fitledger_region';
+        const buttons = document.querySelectorAll('[data-set-region]');
+        function applyRegion(region) {
+          const safe = region === 'US' ? 'US' : 'CA';
+          document.body.setAttribute('data-region', safe);
+          try {
+            localStorage.setItem(STORAGE_KEY, safe);
+          } catch (_) {}
+          buttons.forEach((btn) => {
+            btn.setAttribute('aria-pressed', btn.getAttribute('data-set-region') === safe ? 'true' : 'false');
+          });
+        }
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved === 'CA' || saved === 'US') {
+            applyRegion(saved);
+          }
+        } catch (_) {}
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => applyRegion(btn.getAttribute('data-set-region')));
+        });
+
+        // Privacy-safe anonymous outbound click beacon (no IP/cookies/PII stored)
+        const adminApi = document.body.getAttribute('data-admin-api');
+        if (adminApi) {
+          document.addEventListener('click', (ev) => {
+            const link = ev.target && ev.target.closest ? ev.target.closest('a[data-track-click]') : null;
+            if (!link) return;
+            const payload = JSON.stringify({
+              page_path: window.location.pathname,
+              part_slug: link.getAttribute('data-part-slug') || '',
+              program_key: link.getAttribute('data-program-key') || '',
+              region: link.getAttribute('data-region') || 'CA',
+              monetization_active: link.getAttribute('data-is-affiliate') === 'true',
+            });
+            if (navigator.sendBeacon) {
+              navigator.sendBeacon(adminApi.replace(/\/$/, '') + '/api/public/click', new Blob([payload], { type: 'application/json' }));
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

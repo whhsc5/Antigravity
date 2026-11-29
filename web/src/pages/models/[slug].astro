@@ -1,0 +1,240 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PartCard from '../../components/PartCard.astro';
+import ReportIssueBox from '../../components/ReportIssueBox.astro';
+import { catalog, getPartBySlug, type EquipmentModel } from '../../lib/data';
+
+export function getStaticPaths() {
+  return catalog.models.map((model) => ({
+    params: { slug: model.slug },
+    props: { model },
+  }));
+}
+
+interface Props {
+  model: EquipmentModel;
+}
+
+const { model } = Astro.props;
+
+const compatibleItems = model.compatible_links
+  .map((link) => ({ link, part: getPartBySlug(link.part_slug) }))
+  .filter((x): x is { link: typeof x.link; part: NonNullable<typeof x.part> } => Boolean(x.part));
+
+const incompatibleItems = model.incompatible_warnings
+  .map((link) => ({ link, part: getPartBySlug(link.part_slug) }))
+  .filter((x): x is { link: typeof x.link; part: NonNullable<typeof x.part> } => Boolean(x.part));
+
+const oemPrimary = compatibleItems.filter((x) => x.part.is_oem);
+const thirdPartyItems = compatibleItems.filter((x) => !x.part.is_oem);
+const hasComparison = compatibleItems.length >= 2;
+
+const relatedModels = catalog.models
+  .filter((m) => m.manufacturer_slug === model.manufacturer_slug && m.slug !== model.slug)
+  .slice(0, 6);
+
+const primaryPart = oemPrimary[0]?.part;
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      '@type': 'Question',
+      name: `What replacement filter fits the ${model.brand_name} ${model.model_number}?`,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: primaryPart
+          ? `The manufacturer-confirmed OEM replacement filter for the ${model.brand_name} ${model.model_number} is ${primaryPart.brand_name} ${primaryPart.part_number} (${primaryPart.product_name}). ${model.fit_trap_warning || ''}`.trim()
+          : `See verified replacement options listed on this page for the ${model.brand_name} ${model.model_number}.`,
+      },
+    },
+    ...(primaryPart?.recommended_interval_months
+      ? [
+          {
+            '@type': 'Question',
+            name: `How often should I replace the filter in a ${model.brand_name} ${model.model_number}?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `Documented replacement interval for ${primaryPart.part_number} is ${primaryPart.recommended_interval_months}, depending on air quality and runtime.`,
+            },
+          },
+        ]
+      : []),
+  ],
+};
+
+const pageTitle = `${model.brand_name} ${model.model_number} Replacement Filter Compatibility`;
+const pageDesc = `Verified OEM and documented third-party replacement filters for ${model.brand_name} ${model.model_number} (${model.model_name}). Includes part numbers, slot count, dimensions, fit-trap warnings, and CA/US retailer links.`;
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonicalPath={`/models/${model.slug}/`}
+  jsonAlternatePath={`/api/v1/models/${model.slug}.json`}
+  activeNav="categories"
+  jsonLd={faqSchema}
+>
+  <Breadcrumbs
+    items={[
+      { label: 'Home', href: '/' },
+      { label: model.category_name, href: `/categories/${model.category_slug}/` },
+      { label: model.brand_name, href: `/brands/${model.manufacturer_slug}/` },
+      { label: `${model.brand_name} ${model.model_number}` },
+    ]}
+  />
+
+  <section class="page-hero">
+    <div class="container">
+      <div class="badge-row">
+        <span class="badge badge-verified">✓ Verified Model Record</span>
+        <span class="badge badge-neutral mono">{model.status.toUpperCase()}</span>
+        <span class="badge badge-neutral">Last verified {model.verification_date}</span>
+        <a href={`/api/v1/models/${model.slug}.json`} class="badge badge-neutral mono" style="text-decoration:none;">
+          JSON API &rarr;
+        </a>
+      </div>
+      <h1>{model.brand_name} {model.model_number} Replacement Filters</h1>
+      <p class="page-subtitle">
+        {model.model_name}. Below are all source-verified genuine OEM cartridges and documented third-party equivalents confirmed to fit this exact model.
+      </p>
+
+      {model.fit_trap_warning && (
+        <div class="callout callout-warn" id="fit-trap-alert">
+          <strong class="callout-title">⚠ Compatibility Fit-Trap Warning</strong>
+          <span>{model.fit_trap_warning}</span>
+        </div>
+      )}
+
+      <div class="spec-grid">
+        <div class="spec-box">
+          <span class="spec-label">Manufacturer / Series</span>
+          <span class="spec-value">{model.brand_name}{model.series ? ` · ${model.series}` : ''}</span>
+        </div>
+        <div class="spec-box">
+          <span class="spec-label">Canonical Model #</span>
+          <span class="spec-value mono">{model.model_number}</span>
+        </div>
+        {model.specs.filter_family && (
+          <div class="spec-box">
+            <span class="spec-label">Filter Family</span>
+            <span class="spec-value mono">{String(model.specs.filter_family)}</span>
+          </div>
+        )}
+        {model.specs.hepa_slots && (
+          <div class="spec-box">
+            <span class="spec-label">Main Filters Per Unit</span>
+            <span class="spec-value mono">{String(model.specs.hepa_slots)} cartridge{Number(model.specs.hepa_slots) > 1 ? 's' : ''}</span>
+          </div>
+        )}
+        <div class="spec-box">
+          <span class="spec-label">Verified Compatible Options</span>
+          <span class="spec-value mono">{compatibleItems.length} ({oemPrimary.length} OEM · {thirdPartyItems.length} 3rd-Party)</span>
+        </div>
+      </div>
+
+      {model.aliases.length > 0 && (
+        <p style="margin:1rem 0 0;font-size:0.84rem;color:var(--ink-muted);">
+          <strong>Also formatted / sold as:</strong>{' '}
+          <span class="mono">{model.aliases.map((a) => a.text).join(' · ')}</span>
+        </p>
+      )}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Documented Compatible Replacement Filters</h2>
+          <p>Switch region (CA / US) in the header to prioritize Canadian or US retailers. Unverified matches are never displayed.</p>
+        </div>
+        {hasComparison && (
+          <a href={`/compare/${model.slug}/`} class="btn btn-primary" id="compare-options-btn">
+            Compare All {compatibleItems.length} Options Side-by-Side &rarr;
+          </a>
+        )}
+      </div>
+
+      {thirdPartyItems.length > 0 && (
+        <div class="filter-bar" role="group" aria-label="Filter compatible replacements">
+          <button type="button" class="filter-pill" data-part-filter="all" aria-pressed="true">
+            All Verified ({compatibleItems.length})
+          </button>
+          <button type="button" class="filter-pill" data-part-filter="oem" aria-pressed="false">
+            Genuine OEM Only ({oemPrimary.length})
+          </button>
+          <button type="button" class="filter-pill" data-part-filter="third-party" aria-pressed="false">
+            Documented Third-Party ({thirdPartyItems.length})
+          </button>
+        </div>
+      )}
+
+      <div style="display:grid;gap:1rem;" id="compatible-parts-list">
+        {compatibleItems.map(({ part, link }) => (
+          <PartCard part={part} link={link} />
+        ))}
+      </div>
+
+      {incompatibleItems.length > 0 && (
+        <div style="margin-top:2rem;">
+          <div class="callout callout-danger">
+            <strong class="callout-title">Verified Incompatible Filters — Do NOT Buy for {model.brand_name} {model.model_number}</strong>
+            <ul style="margin:0.5rem 0 0;padding-left:1.2rem;">
+              {incompatibleItems.map(({ part, link }) => (
+                <li style="margin-bottom:0.4rem;">
+                  <strong class="mono">{part.brand_name} {part.part_number}</strong> ({part.product_name}) —{' '}
+                  {link.compatibility_restrictions || link.compatibility_evidence}{' '}
+                  <a href={link.source_url} target="_blank" rel="nofollow noopener noreferrer">Source</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      <div class="callout callout-info" style="margin-top:1.75rem;">
+        <strong class="callout-title">Model Verification Source</strong>
+        <span>
+          Primary reference: <a href={model.source_url} target="_blank" rel="nofollow noopener noreferrer">{model.source_document_ref}</a> &middot;
+          Last verified <span class="mono">{model.verification_date}</span>.
+        </span>
+      </div>
+
+      {relatedModels.length > 0 && (
+        <div style="margin-top:2.25rem;">
+          <h2 style="font-size:1.25rem;margin-bottom:0.9rem;">Other Verified {model.brand_name} Models</h2>
+          <div class="brand-grid">
+            {relatedModels.map((rm) => (
+              <a href={`/models/${rm.slug}/`} class="card card-interactive" style="text-decoration:none;color:inherit;">
+                <h3 class="mono" style="font-size:0.98rem;">{rm.brand_name} {rm.model_number}</h3>
+                <p class="card-meta">{rm.compatible_links.length} verified replacements</p>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <ReportIssueBox pagePath={`/models/${model.slug}/`} modelSlug={model.slug} />
+    </div>
+  </section>
+
+  <script is:inline>
+    (function () {
+      const buttons = document.querySelectorAll('[data-part-filter]');
+      const cards = document.querySelectorAll('#compatible-parts-list .part-card');
+      if (!buttons.length || !cards.length) return;
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-part-filter');
+          buttons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          cards.forEach((c) => {
+            const oem = c.getAttribute('data-oem');
+            c.style.display = val === 'all' || oem === val ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

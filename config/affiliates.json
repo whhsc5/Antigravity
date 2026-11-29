@@ -1,0 +1,107 @@
+{
+  "monetization_active": false,
+  "default_region": "CA",
+  "disclosure_text": "FitLedger is an independent compatibility directory. Affiliate monetization is currently inactive while partner applications are pending; links currently go directly to standard retailer product or search pages with no tracking commission.",
+  "active_disclosure_text": "FitLedger is an independent compatibility directory. When you buy a verified filter through links on our site, we may earn an affiliate commission at no extra cost to you. Verification status and compatibility rankings are never paid for.",
+  "programs": {
+    "amazon_ca": {
+      "retailer_name": "Amazon.ca",
+      "region": "CA",
+      "network": "Amazon Associates Canada",
+      "env_var": "AFFILIATE_AMAZON_CA_TAG",
+      "param_name": "tag",
+      "commission_rate_note": "6.0% Home / Home Improvement; 5.0% Major Appliances (verified Nov 2026 on associates.amazon.ca)",
+      "cookie_window": "24 hours (90 days if added to cart)",
+      "status": "pending_application",
+      "base_search_url": "https://www.amazon.ca/s?k={query}"
+    },
+    "amazon_us": {
+      "retailer_name": "Amazon.com",
+      "region": "US",
+      "network": "Amazon Associates US",
+      "env_var": "AFFILIATE_AMAZON_US_TAG",
+      "param_name": "tag",
+      "commission_rate_note": "3.0% Home / Home Improvement; 4.5% Kitchen (verified Nov 2026 on affiliate-program.amazon.com)",
+      "cookie_window": "24 hours (90 days if added to cart)",
+      "status": "pending_application",
+      "base_search_url": "https://www.amazon.com/s?k={query}"
+    },
+    "homedepot_ca": {
+      "retailer_name": "The Home Depot Canada",
+      "region": "CA",
+      "network": "Impact / FlexOffers",
+      "env_var": "AFFILIATE_HOMEDEPOT_CA_IMPACT_ID",
+      "param_name": "irgwc",
+      "commission_rate_note": "1.6% standard reported on Impact/FlexOffers (3-day cookie)",
+      "cookie_window": "1 to 3 days",
+      "status": "pending_application",
+      "base_search_url": "https://www.homedepot.ca/search?q={query}"
+    },
+    "homedepot_us": {
+      "retailer_name": "The Home Depot US",
+      "region": "US",
+      "network": "Impact",
+      "env_var": "AFFILIATE_HOMEDEPOT_US_IMPACT_ID",
+      "param_name": "irgwc",
+      "commission_rate_note": "1% to 8% by category on Impact",
+      "cookie_window": "1 day",
+      "status": "pending_application",
+      "base_search_url": "https://www.homedepot.com/s/{query}"
+    },
+    "sylvane_us": {
+      "retailer_name": "Sylvane",
+      "region": "US",
+      "network": "CJ Affiliate",
+      "env_var": "AFFILIATE_SYLVANE_CJ_PID",
+      "param_name": "cjevent",
+      "commission_rate_note": "Commission + bonuses via CJ Affiliate (30-day cookie; 3,500+ indoor air quality SKUs)",
+      "cookie_window": "30 days",
+      "status": "pending_application",
+      "base_search_url": "https://www.sylvane.com/search?q={query}"
+    },
+    "levoit_direct": {
+      "retailer_name": "Levoit Official Store",
+      "region": "US",
+      "network": "Direct / FlexOffers",
+      "env_var": "AFFILIATE_LEVOIT_REF_ID",
+      "param_name": "ref",
+      "commission_rate_note": "Up to 10% advertised on levoit.com/pages/affiliates",
+      "cookie_window": "30 days (verify upon approval)",
+      "status": "pending_application",
+      "base_search_url": "https://levoit.com/search?q={query}"
+    },
+    "filtersfast_us": {
+      "retailer_name": "FiltersFast",
+      "region": "US",
+      "network": "Awin / Sovrn",
+      "env_var": "AFFILIATE_FILTERSFAST_AWIN_ID",
+      "param_name": "awinaffid",
+      "commission_rate_note": "Specialty filtration retailer via Awin (verify exact tier upon approval)",
+      "cookie_window": "30 days (typical)",
+      "status": "pending_application",
+      "base_search_url": "https://www.filtersfast.com/search?q={query}"
+    },
+    "filterbuy_us": {
+      "retailer_name": "Filterbuy",
+      "region": "US",
+      "network": "Impact / Partner Program",
+      "env_var": "AFFILIATE_FILTERBUY_PARTNER_ID",
+      "param_name": "ref",
+      "commission_rate_note": "$30 flat bounty per new residential customer advertised on filterbuy.com/partner",
+      "cookie_window": "30 days (verify upon approval)",
+      "status": "pending_application",
+      "base_search_url": "https://filterbuy.com/search/?q={query}"
+    },
+    "rona_ca": {
+      "retailer_name": "RONA Canada",
+      "region": "CA",
+      "network": "FlexOffers",
+      "env_var": "AFFILIATE_RONA_FLEXOFFERS_ID",
+      "param_name": "fobs",
+      "commission_rate_note": "2.0% reported on FlexOffers (1-day cookie)",
+      "cookie_window": "1 day",
+      "status": "pending_application",
+      "base_search_url": "https://www.rona.ca/webapp/wcs/stores/servlet/RonaAjaxCatalogSearchView?searchKey=RonaEN&keywords={query}"
+    }
+  }
+}

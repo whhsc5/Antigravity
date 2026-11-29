@@ -1,0 +1,208 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ModelSearch from '../components/ModelSearch.astro';
+import { catalog } from '../lib/data';
+import { GUIDES } from '../lib/guides';
+
+const siteBase = (Astro.site?.toString() || 'https://fitledger.example').replace(/\/$/, '');
+
+const websiteSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'FitLedger',
+  url: `${siteBase}/`,
+  description:
+    'Source-verified replacement filter and consumable compatibility database for North American household equipment.',
+};
+
+const featuredSlugs = [
+  'winix-5500-2',
+  'honeywell-hpa300',
+  'levoit-core-300',
+  'coway-ap-1512hh',
+  'blueair-blue-pure-211i-max',
+  'dyson-tp04',
+  'shark-hp102',
+  'germguardian-ac4825',
+];
+
+const featuredModels = featuredSlugs
+  .map((s) => catalog.models.find((m) => m.slug === s))
+  .filter((m): m is NonNullable<typeof m> => Boolean(m));
+---
+
+<BaseLayout
+  title="FitLedger — Verified Air Purifier Filter & Replacement Part Compatibility"
+  description="Enter your air purifier model number to verify exact OEM and documented third-party replacement filters, slot counts, dimensions, and fit-trap warnings for Canada and the US."
+  canonicalPath="/"
+  activeNav="home"
+  jsonLd={websiteSchema}
+>
+  <section class="hero">
+    <div class="container">
+      <div class="hero-grid">
+        <div>
+          <h1>Verify the exact replacement filter for your model number.</h1>
+          <p class="hero-lead">
+            Stop guessing across confusing model suffixes, pack quantities, and noisy marketplace listings. Every compatibility match on FitLedger cites official manufacturer documentation or verified third-party specifications.
+          </p>
+          <ModelSearch />
+        </div>
+      </div>
+
+      <div class="metrics-strip" aria-label="Database coverage metrics">
+        <div class="metric-item">
+          <strong>{catalog.stats.models}</strong>
+          <span>Verified Equipment Models</span>
+        </div>
+        <div class="metric-item">
+          <strong>{catalog.stats.parts}</strong>
+          <span>OEM &amp; 3rd-Party Filters</span>
+        </div>
+        <div class="metric-item">
+          <strong>{catalog.stats.verified_compatibility_links}</strong>
+          <span>Source-Cited Fit Matches</span>
+        </div>
+        <div class="metric-item">
+          <strong>{catalog.stats.comparison_pages}</strong>
+          <span>Side-by-Side Comparisons</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Browse by Equipment Category</h2>
+          <p>Starting with non-safety-critical residential air filtration; built to expand cleanly into HVAC humidifier pads and household consumables.</p>
+        </div>
+      </div>
+
+      <div class="card-grid">
+        {catalog.categories.map((cat) => (
+          <a href={`/categories/${cat.slug}/`} class="card card-interactive" style="text-decoration:none;color:inherit;">
+            <div class="badge-row">
+              <span class="badge badge-verified">Live &amp; Verified</span>
+              <span class="badge badge-neutral">Non-Safety-Critical</span>
+            </div>
+            <h3>{cat.name}</h3>
+            <p class="card-meta" style="margin-bottom:0.65rem;">{cat.description}</p>
+            <span style="font-size:0.86rem;font-weight:600;color:var(--brand);">
+              Browse {catalog.stats.models} models &amp; {catalog.stats.parts} filters &rarr;
+            </span>
+          </a>
+        ))}
+        <div class="card" style="background:var(--bg-subtle);">
+          <div class="badge-row">
+            <span class="badge badge-neutral">Phase 2 Expansion</span>
+          </div>
+          <h3>Furnace Humidifier Pads</h3>
+          <p class="card-meta">
+            Planned cross-reference for AprilAire, Honeywell, GeneralAire, Lennox, and Carrier whole-home water panels using the same verified ledger engine.
+          </p>
+        </div>
+        <div class="card" style="background:var(--bg-subtle);">
+          <div class="badge-row">
+            <span class="badge badge-neutral">Phase 3 Candidate</span>
+          </div>
+          <h3>Pool &amp; Spa Filter Cartridges</h3>
+          <p class="card-meta">
+            Planned dimensional and cross-brand Unicel, Pleatco, and Filbur cartridge mapping.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0.5rem;">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Browse by Manufacturer</h2>
+          <p>Select your purifier manufacturer to inspect every verified model, filter family, and fit-trap warning.</p>
+        </div>
+      </div>
+
+      <div class="brand-grid">
+        {catalog.manufacturers.map((mfr) => (
+          <a
+            href={`/brands/${mfr.slug}/`}
+            class="card card-interactive"
+            style="text-decoration:none;color:inherit;"
+          >
+            <h3>{mfr.name}</h3>
+            <p class="card-meta mono">
+              {mfr.model_count} models &middot; {mfr.part_count} OEM parts
+            </p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0.5rem;">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>High-Confusion Models &amp; Verified Fit Lookups</h2>
+          <p>Models where suffix changes, pack quantities, or generation redesigns most frequently cause wrong filter purchases.</p>
+        </div>
+        <a href="/categories/air-purifier-filters/" class="btn btn-outline btn-sm">
+          View all {catalog.stats.models} models &rarr;
+        </a>
+      </div>
+
+      <div class="card-grid">
+        {featuredModels.map((m) => (
+          <article class="card card-interactive">
+            <div class="badge-row">
+              <span class="badge badge-verified">✓ Verified</span>
+              <span class="badge badge-neutral mono">{m.compatible_links.length} options</span>
+              {m.incompatible_warnings.length > 0 && (
+                <span class="badge badge-warn">Fit Trap Alert</span>
+              )}
+            </div>
+            <h3>
+              <a href={`/models/${m.slug}/`} style="text-decoration:none;color:var(--ink-primary);">
+                {m.brand_name} {m.model_number}
+              </a>
+            </h3>
+            <p class="card-meta" style="margin-bottom:0.75rem;">
+              {m.fit_trap_warning || m.model_name}
+            </p>
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;font-size:0.85rem;font-weight:600;">
+              <a href={`/models/${m.slug}/`}>View compatible filters &rarr;</a>
+              {m.compatible_links.length >= 2 && (
+                <a href={`/compare/${m.slug}/`} style="color:var(--ink-secondary);">Compare options</a>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0.5rem;">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Evidence-Based Compatibility Guides</h2>
+          <p>Concise technical references solving recurring compatibility traps—no filler or generic blog posts.</p>
+        </div>
+        <a href="/guides/" class="btn btn-outline btn-sm">All Guides &rarr;</a>
+      </div>
+
+      <div class="card-grid">
+        {GUIDES.map((g) => (
+          <a href={`/guides/${g.slug}/`} class="card card-interactive" style="text-decoration:none;color:inherit;">
+            <span class="badge badge-neutral" style="margin-bottom:0.5rem;">Verified Reference</span>
+            <h3>{g.title}</h3>
+            <p class="card-meta">{g.description}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

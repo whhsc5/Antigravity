@@ -1,0 +1,44 @@
+# FitLedger — Search Engine & AI Agent Crawl Policy
+# Public verified compatibility catalog & JSON API are open to search engines and AI agents.
+# Private admin routes are strictly disallowed.
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+
+# Explicitly welcome AI search, shopping, and retrieval agents
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /admin/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /admin/
+
+Sitemap: https://fitledger.example/sitemap.xml
+# Machine-readable LLM & Agent index: https://fitledger.example/llms.txt
+# Static JSON API index: https://fitledger.example/api/v1/index.json

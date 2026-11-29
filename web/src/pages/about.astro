@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+---
+
+<BaseLayout
+  title="Verification Methodology & Editorial Standards"
+  description="How FitLedger verifies air purifier filter compatibility using manufacturer documentation, strict provenance rules, and an automated exception review queue."
+  canonicalPath="/about/"
+  activeNav="about"
+>
+  <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Methodology' }]} />
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>Verification Methodology &amp; Data Standards</h1>
+      <p class="page-subtitle">
+        Why FitLedger exists: household consumable compatibility should be verifiable from primary documentation—not guessed from keyword-stuffed marketplace titles.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container prose">
+      <h2>1. Strict Evidence Requirement</h2>
+      <p>
+        Every published compatibility claim on FitLedger must link to a verifiable manufacturer support page, product manual, official replacement catalog, or documented authorized retailer specification. We never infer compatibility from similar model numbers, visual similarity, or unverified AI guesses.
+      </p>
+
+      <h2>2. Four Distinct Confidence Tiers</h2>
+      <ul>
+        <li><strong>Manufacturer-Confirmed (Published):</strong> Explicitly documented by the equipment manufacturer as a genuine OEM replacement.</li>
+        <li><strong>Documented Third-Party (Published &amp; Clearly Badged):</strong> Aftermarket equivalent explicitly documented by the replacement manufacturer or major retailer with clear OEM cross-reference part numbers.</li>
+        <li><strong>Unverified Potential Match (Never Published):</strong> Held strictly inside our private exception review queue until verified.</li>
+        <li><strong>Conflicting Information (Auto-Unpublished):</strong> Whenever two sources disagree on fit or dimensions, the record is automatically removed from public pages and escalated for manual review.</li>
+      </ul>
+
+      <h2>3. Non-Safety-Critical Consumables Scope</h2>
+      <p>
+        FitLedger starts exclusively with non-safety-critical household filtration consumables (portable air purifier HEPA and carbon filters). We intentionally exclude gas valves, electrical control boards, structural repair components, and safety-critical parts.
+      </p>
+
+      <h2>4. Independence &amp; Trademarks</h2>
+      <p>
+        FitLedger is an independent compatibility directory operated from Canada. Brand names, trademarks, and model numbers (such as Honeywell, Winix, Levoit, Coway, Blueair, Dyson, Shark, GermGuardian, and Medify Air) are the property of their respective owners and are used strictly for accurate compatibility identification.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,67 @@
+# FitLedger Self-Hosted Deployment Stack (Oracle Cloud ARM64 Compatible)
+#
+# Usage:
+#   1. Copy .env.example -> .env and set a strong ADMIN_PASSWORD.
+#   2. Start private admin API (strictly bound to loopback 127.0.0.1):
+#        docker compose up -d admin
+#   3. Access safely over SSH tunnel:
+#        ssh -L 8787:127.0.0.1:8787 ubuntu@<oracle-vm-ip>
+#        Then open http://127.0.0.1:8787/admin
+#   4. Optional: serve web/dist/ locally on the Oracle VM with Caddy using profile `selfhosted-web`:
+#        docker compose --profile selfhosted-web up -d
+
+services:
+  admin:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    container_name: fitledger-admin
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # NEVER expose directly to 0.0.0.0 on the public internet.
+      # Access only via SSH tunnel, Tailscale, or Cloudflare Access.
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+      - ./reports:/app/reports
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional read-only public AI Agent Query API (completely isolated from private admin).
+  # Reverse-proxy via Cloudflare Tunnel or Caddy on api.<your-domain> when ready.
+  agent-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    container_name: fitledger-agent-api
+    profiles: ["agent-api"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - ./web/src/data/catalog.json:/app/web/src/data/catalog.json:ro
+    command: ["python3", "-m", "uvicorn", "agent_api.app:app", "--host", "0.0.0.0", "--port", "8788"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8788/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional static site server if you choose to host the public Astro build on Oracle Cloud
+  # instead of Cloudflare Pages free tier.
+  web:
+    image: caddy:2-alpine
+    container_name: fitledger-web
+    profiles: ["selfhosted-web"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./web/dist:/usr/share/caddy:ro
+    command: ["caddy", "file-server", "--root", "/usr/share/caddy", "--listen", ":80"]

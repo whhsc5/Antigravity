@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { GUIDES } from '../../lib/guides';
+---
+
+<BaseLayout
+  title="Compatibility Reference Guides — Avoiding Filter Fit Traps"
+  description="Evidence-based technical guides covering Blueair generation traps, Winix Filter A vs. H vs. S, Honeywell Filter R slot math, and OEM vs. third-party filters."
+  canonicalPath="/guides/"
+  activeNav="guides"
+>
+  <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Guides' }]} />
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>Evidence-Based Compatibility Guides</h1>
+      <p class="page-subtitle">
+        Concise technical references written strictly where documented model-suffix traps, pack-quantity confusion, or filtration trade-offs cause real purchasing errors.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="card-grid">
+        {GUIDES.map((g) => (
+          <a href={`/guides/${g.slug}/`} class="card card-interactive" style="text-decoration:none;color:inherit;">
+            <div class="badge-row">
+              <span class="badge badge-verified">Source-Backed</span>
+              <span class="badge badge-neutral mono">Updated {g.updatedDate}</span>
+            </div>
+            <h3>{g.title}</h3>
+            <p class="card-meta" style="margin-bottom:0.7rem;">{g.description}</p>
+            <span style="font-size:0.86rem;font-weight:600;color:var(--brand);">Read guide &rarr;</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

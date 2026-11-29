@@ -1,0 +1,256 @@
+---
+import { getSearchIndex } from '../lib/data';
+
+interface Props {
+  placeholder?: string;
+  inputId?: string;
+  showHints?: boolean;
+}
+
+const {
+  placeholder = 'Search model # (e.g., Winix 5500-2, HPA300, Core 300)',
+  inputId = 'model-search-input',
+  showHints = true,
+} = Astro.props;
+
+const searchIndex = getSearchIndex();
+---
+
+<div class="search-shell" data-model-search>
+  <form class="search-input-row" role="search" id={`${inputId}-form`} autocomplete="off">
+    <label for={inputId} class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">
+      Search air purifier brand or model number
+    </label>
+    <input
+      type="search"
+      id={inputId}
+      class="search-input"
+      placeholder={placeholder}
+      aria-autocomplete="list"
+      aria-controls={`${inputId}-results`}
+      aria-expanded="false"
+    />
+    <button type="submit" class="search-submit" id={`${inputId}-submit`}>
+      Verify Fit
+    </button>
+  </form>
+
+  <ul
+    id={`${inputId}-results`}
+    class="autocomplete-list"
+    role="listbox"
+    aria-label="Matching equipment models"
+    hidden
+  ></ul>
+
+  {showHints && (
+    <div class="search-hints">
+      <span>Common lookups:</span>
+      <a class="hint-chip" href="/models/winix-5500-2/">Winix 5500-2</a>
+      <a class="hint-chip" href="/models/honeywell-hpa300/">Honeywell HPA300</a>
+      <a class="hint-chip" href="/models/levoit-core-300/">Levoit Core 300</a>
+      <a class="hint-chip" href="/models/coway-ap-1512hh/">Coway AP-1512HH</a>
+      <a class="hint-chip" href="/models/blueair-blue-pure-211i-max/">Blueair 211i Max</a>
+      <a class="hint-chip" href="/models/dyson-tp04/">Dyson TP04</a>
+    </div>
+  )}
+</div>
+
+<script type="application/json" id={`${inputId}-data`} set:html={JSON.stringify(searchIndex)} />
+
+<script is:inline define:vars={{ inputId }}>
+  (function () {
+    const input = document.getElementById(inputId);
+    const form = document.getElementById(inputId + '-form');
+    const list = document.getElementById(inputId + '-results');
+    const dataEl = document.getElementById(inputId + '-data');
+    if (!input || !form || !list || !dataEl) return;
+
+    const records = JSON.parse(dataEl.textContent || '[]');
+
+    function norm(str) {
+      return String(str || '')
+        .toUpperCase()
+        .replace(/\+/g, 'PLUS')
+        .replace(/[^A-Z0-9]+/g, '');
+    }
+
+    function levenshtein(a, b) {
+      if (a === b) return 0;
+      if (!a.length) return b.length;
+      if (!b.length) return a.length;
+      const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+      for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+      for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[a.length][b.length];
+    }
+
+    function scoreRecord(rec, rawQuery) {
+      const qRaw = rawQuery.trim().toLowerCase();
+      const qNorm = norm(rawQuery);
+      if (!qNorm) return 0;
+
+      const modelNorm = rec.normalized;
+      const brandModelNorm = norm(rec.brand + ' ' + rec.model_number);
+      const aliasNorms = (rec.aliases || []).map(norm);
+
+      // Exact normalized model or alias hit
+      if (modelNorm === qNorm || brandModelNorm === qNorm || aliasNorms.includes(qNorm)) {
+        return 1000;
+      }
+      // Strong prefix match
+      if (modelNorm.startsWith(qNorm) || brandModelNorm.startsWith(qNorm)) {
+        return 820;
+      }
+      if (aliasNorms.some((a) => a.startsWith(qNorm))) {
+        return 780;
+      }
+      // Substring match against normalized strings or human name/filter family
+      const haystack = (
+        rec.brand + ' ' + rec.model_number + ' ' + rec.model_name + ' ' + rec.filter_family + ' ' + (rec.aliases || []).join(' ')
+      ).toLowerCase();
+      if (haystack.includes(qRaw)) {
+        return 680;
+      }
+      if (brandModelNorm.includes(qNorm)) {
+        return 650;
+      }
+
+      // Token-level & typo-tolerant matching
+      const tokens = qRaw.split(/\s+/).filter(Boolean);
+      const targetTokens = (rec.brand + ' ' + rec.model_number + ' ' + (rec.aliases || []).join(' '))
+        .toLowerCase()
+        .split(/[\s\-]+/)
+        .filter(Boolean);
+
+      let tokenScore = 0;
+      let matchedTokens = 0;
+      for (const t of tokens) {
+        const tn = norm(t);
+        if (!tn) continue;
+        let best = 0;
+        for (const tt of targetTokens) {
+          const ttn = norm(tt);
+          if (!ttn) continue;
+          if (ttn === tn) {
+            best = Math.max(best, 180);
+          } else if (ttn.startsWith(tn) || ttn.includes(tn)) {
+            best = Math.max(best, 120);
+          } else if (tn.length >= 3 && Math.abs(ttn.length - tn.length) <= 2) {
+            const d = levenshtein(tn, ttn);
+            if (d === 1) best = Math.max(best, 110);
+            else if (d === 2 && tn.length >= 5) best = Math.max(best, 75);
+          }
+        }
+        if (best > 0) {
+          matchedTokens++;
+          tokenScore += best;
+        }
+      }
+      if (matchedTokens === tokens.length && tokenScore > 0) {
+        return 300 + tokenScore;
+      }
+
+      // Direct typo tolerance on full model code (e.g. "HPA3000" -> "HPA300", "55002" -> "5500-2")
+      if (qNorm.length >= 4) {
+        const dModel = levenshtein(qNorm, modelNorm);
+        if (dModel <= 2) return 420 - dModel * 80;
+        const dFull = levenshtein(qNorm, brandModelNorm);
+        if (dFull <= 2) return 380 - dFull * 70;
+      }
+      return 0;
+    }
+
+    function search(query) {
+      const scored = [];
+      for (const rec of records) {
+        const s = scoreRecord(rec, query);
+        if (s > 0) scored.push({ rec, score: s });
+      }
+      scored.sort((a, b) => b.score - a.score || a.rec.model_number.localeCompare(b.rec.model_number));
+      return scored.slice(0, 8).map((x) => x.rec);
+    }
+
+    let currentMatches = [];
+
+    function render(query) {
+      const trimmed = query.trim();
+      if (!trimmed) {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        list.innerHTML = '';
+        currentMatches = [];
+        return;
+      }
+      currentMatches = search(trimmed);
+      if (currentMatches.length === 0) {
+        list.innerHTML =
+          '<li class="autocomplete-item" style="padding:0.75rem 0.9rem;color:#66757f;font-size:0.88rem;">No verified model matched "' +
+          trimmed.replace(/[<>&"]/g, '') +
+          '". <a href="/contact/" style="display:inline;padding:0;color:#0f5c4d;">Request this model &rarr;</a></li>';
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        return;
+      }
+
+      list.innerHTML = currentMatches
+        .map(
+          (m) =>
+            '<li class="autocomplete-item" role="option">' +
+            '<a href="/models/' +
+            encodeURIComponent(m.slug) +
+            '/">' +
+            '<div>' +
+            '<div class="ac-title">' +
+            m.brand +
+            ' ' +
+            m.model_number +
+            '</div>' +
+            '<div class="ac-sub">' +
+            m.model_name +
+            ' &middot; ' +
+            m.parts_count +
+            ' verified ' +
+            (m.parts_count === 1 ? 'filter' : 'filters') +
+            '</div>' +
+            '</div>' +
+            '<span class="ac-code">' +
+            (m.filter_family || m.model_number) +
+            '</span>' +
+            '</a>' +
+            '</li>'
+        )
+        .join('');
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    input.addEventListener('input', () => render(input.value));
+    input.addEventListener('focus', () => {
+      if (input.value.trim()) render(input.value);
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const matches = search(input.value);
+      if (matches.length > 0) {
+        window.location.href = '/models/' + encodeURIComponent(matches[0].slug) + '/';
+      } else {
+        render(input.value);
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!form.contains(e.target) && !list.contains(e.target)) {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+      }
+    });
+  })();
+</script>
