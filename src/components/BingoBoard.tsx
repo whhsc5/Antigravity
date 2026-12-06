@@ -14,6 +14,9 @@ interface BingoBoardProps {
   winningIndices: number[];
   lastMarkedIndex: number | null;
   lastMarkedNonce: number;
+  lockedShakeIndex: number | null;
+  lockedShakeNonce: number;
+  lockedMessage: string | null;
   onToggleCell: (index: number) => void;
 }
 
@@ -28,9 +31,13 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
   winningIndices,
   lastMarkedIndex,
   lastMarkedNonce,
+  lockedShakeIndex,
+  lockedShakeNonce,
+  lockedMessage,
   onToggleCell,
 }) => {
   const [burstingIndex, setBurstingIndex] = useState<number | null>(null);
+  const [shakingIndex, setShakingIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (lastMarkedIndex === null) return;
@@ -40,6 +47,15 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
     }, 650);
     return () => window.clearTimeout(timer);
   }, [lastMarkedIndex, lastMarkedNonce]);
+
+  useEffect(() => {
+    if (lockedShakeIndex === null) return;
+    setShakingIndex(lockedShakeIndex);
+    const timer = window.setTimeout(() => {
+      setShakingIndex((curr) => (curr === lockedShakeIndex ? null : curr));
+    }, 460);
+    return () => window.clearTimeout(timer);
+  }, [lockedShakeIndex, lockedShakeNonce]);
 
   const freeCell = board[12];
   const showFreePrompt = freeCell && !freeCell.marked;
@@ -59,7 +75,11 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
             <span className="board-card-id">{cardId}</span>
           </div>
 
-          {showFreePrompt ? (
+          {lockedMessage ? (
+            <div className="locked-feedback-pill" role="status" aria-live="polite">
+              <span>{lockedMessage}</span>
+            </div>
+          ) : showFreePrompt ? (
             <div className="free-prompt-pill" role="status">
               <IconStarMini className="prompt-star-icon" />
               <span>Tap the FREE star first!</span>
@@ -79,6 +99,7 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
             const item = ITEM_MAP[cell.itemId];
             const isWinning = winSet.has(cell.index);
             const isBursting = burstingIndex === cell.index;
+            const isShaking = shakingIndex === cell.index;
             const shouldPulseFree = cell.isFree && !cell.marked;
 
             return (
@@ -94,6 +115,7 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
                   cell.isFree ? 'is-free-tile' : '',
                   shouldPulseFree ? 'is-free-nudge' : '',
                   isBursting ? 'is-bursting' : '',
+                  isShaking ? 'is-locked-shake' : '',
                   isWinning ? 'is-winning' : '',
                 ]
                   .filter(Boolean)

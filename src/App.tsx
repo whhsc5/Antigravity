@@ -60,7 +60,8 @@ function createInitialSession(launch: {
   directCaller: boolean;
   urlRoomCode: string;
 }): SavedSession {
-  const existing = loadSession();
+  const storageRole = launch.directCaller ? 'caller' : 'player';
+  const existing = loadSession(storageRole);
   const base: SavedSession = existing ?? {
     playerName: 'Player 1',
     character: 'bunny',
@@ -86,21 +87,32 @@ function createInitialSession(launch: {
       ...base,
       playMode: 'caller-only',
       autoCall: base.autoCall === 'manual' ? 10 : base.autoCall,
+      victoryDismissedForMode: null,
     };
   }
 
   if (launch.urlRoomCode) {
+    // Joining a different Live Room always starts with a clean fresh randomized card
+    const isDifferentRoom = base.lastRoomCode !== launch.urlRoomCode;
+    const freshBoard = isDifferentRoom ? generateBingoBoard() : null;
     return {
       ...base,
       playMode: 'player-card',
+      lastRoomCode: launch.urlRoomCode,
+      ...(freshBoard ? { board: freshBoard.board, cardId: freshBoard.cardId } : {}),
+      victoryDismissedForMode: null,
     };
   }
 
-  return base;
+  return {
+    ...base,
+    victoryDismissedForMode: null,
+  };
 }
 
 export const App: React.FC = () => {
   const launchParams = useMemo(() => readUrlLaunchParams(), []);
+  const storageRole = launchParams.directCaller ? 'caller' : 'player';
   const playerId = useMemo(() => getOrCreatePlayerId(), []);
 
   const [session, setSession] = useState<SavedSession>(() => createInitialSession(launchParams));
@@ -110,6 +122,10 @@ export const App: React.FC = () => {
 
   const [lastMarkedIndex, setLastMarkedIndex] = useState<number | null>(null);
   const [lastMarkedNonce, setLastMarkedNonce] = useState(0);
+
+  const [lockedShakeIndex, setLockedShakeIndex] = useState<number | null>(null);
+  const [lockedShakeNonce, setLockedShakeNonce] = useState(0);
+  const [lockedMessage, setLockedMessage] = useState<string | null>(null);
 
   const [winningIndices, setWinningIndices] = useState<number[]>([]);
   const [showVictoryModal, setShowVictoryModal] = useState(false);
@@ -134,8 +150,11 @@ export const App: React.FC = () => {
   // Player-side view of Host Caller's live called items & room announcements
   const [remoteCalledIds, setRemoteCalledIds] = useState<CallableItemId[]>([]);
   const [remoteNotice, setRemoteNotice] = useState<string | null>(null);
+  const [newRoundPrompt, setNewRoundPrompt] = useState(false);
 
   const victoryTimerRef = useRef<number | null>(null);
+  const victoryPendingRef = useRef<boolean>(false);
+  const lockedMsgTimerRef = useRef<number | null>(null);
   const hostRoomRef = useRef<CallerRoomHost | null>(null);
   const playerRoomRef = useRef<PlayerRoomClient | null>(null);
   const latestCalledRef = useRef<CallableItemId[]>(session.calledIds);
@@ -146,19 +165,22 @@ export const App: React.FC = () => {
     soundEngine.setMuted(session.muted);
   }, [session.muted]);
 
-  // Persist session to localStorage so each browser retains its unique randomized card
+  // Persist session to role-specific localStorage so Caller & Player tabs never collide
   useEffect(() => {
-    saveSession(session);
-  }, [session]);
+    saveSession(storageRole, session);
+  }, [storageRole, session]);
 
   // Keep iPad screen awake during active play
   useScreenWakeLock(screen === 'play');
 
-  // Cleanup victory delay timer
+  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (victoryTimerRef.current !== null) {
         window.clearTimeout(victoryTimerRef.current);
+      }
+      if (lockedMsgTimerRef.current !== null) {
+        window.clearTimeout(lockedMsgTimerRef.current);
       }
     };
   }, []);
@@ -185,6 +207,7 @@ export const App: React.FC = () => {
       },
       onPlayerWin: (winner) => {
         setAutoPaused(true);
+        setInviteModalOpen(false);
         setCallerWinner(winner);
         setConnectedPlayers((prev) => {
           const exists = prev.some((p) => p.playerId === winner.playerId);
@@ -246,6 +269,7 @@ export const App: React.FC = () => {
       playerRoomRef.current = null;
       setRemoteCalledIds([]);
       setRemoteNotice(null);
+      setNewRoundPrompt(false);
       return;
     }
 
@@ -271,7 +295,8 @@ export const App: React.FC = () => {
       },
       onNewRound: () => {
         setRemoteCalledIds([]);
-        setRemoteNotice('New round started! Tap New Card for a fresh board.');
+        setRemoteNotice(null);
+        setNewRoundPrompt(true);
       },
     });
 
@@ -314,7 +339,6 @@ export const App: React.FC = () => {
 
   const callNextItem = useCallback(() => {
     soundEngine.unlock();
-    // If auto-call was paused waiting for first tap on ?mode=caller, resume auto-advancing!
     setAutoPaused(false);
     setSession((prev) => {
       const nextIndex = prev.calledIds.length;
@@ -386,23 +410,61 @@ export const App: React.FC = () => {
     callNextItem,
   ]);
 
+  const showLockedToast = useCallback((msg: string, tileIndex: number) => {
+    soundEngine.playLockedBoop();
+    setLockedShakeIndex(tileIndex);
+    setLockedShakeNonce((n) => n + 1);
+    setLockedMessage(msg);
+    if (lockedMsgTimerRef.current !== null) {
+      window.clearTimeout(lockedMsgTimerRef.current);
+    }
+    lockedMsgTimerRef.current = window.setTimeout(() => {
+      setLockedMessage(null);
+      lockedMsgTimerRef.current = null;
+    }, 1800);
+  }, []);
+
   const handleStartGame = () => {
     soundEngine.unlock();
     soundEngine.playTap();
     setCallerDrawerOpen(false);
     setAutoPaused(false);
+    setLockedMessage(null);
     if (session.playMode === 'caller-only' && !hostRoomCode) {
       setHostRoomCode(generateRoomCode());
+    }
+    // If joining a new live room with a different code or an already-won board, deal a clean fresh card
+    const normJoin = normalizeRoomCode(joinRoomCode);
+    if (
+      session.playMode === 'player-card' &&
+      normJoin.length >= 3 &&
+      (session.lastRoomCode !== normJoin || checkWin(session.board, session.winMode))
+    ) {
+      const fresh = generateBingoBoard();
+      setWinningIndices([]);
+      setSession((prev) => ({
+        ...prev,
+        board: fresh.board,
+        cardId: fresh.cardId,
+        lastRoomCode: normJoin,
+        victoryDismissedForMode: null,
+      }));
     }
     setScreen('play');
   };
 
   const handleGoHome = () => {
     soundEngine.playTap();
+    if (victoryTimerRef.current !== null) {
+      window.clearTimeout(victoryTimerRef.current);
+      victoryTimerRef.current = null;
+    }
+    victoryPendingRef.current = false;
     setCallerDrawerOpen(false);
     setShowVictoryModal(false);
     setCallerWinner(null);
     setInviteModalOpen(false);
+    setLockedMessage(null);
     setScreen('home');
   };
 
@@ -418,12 +480,46 @@ export const App: React.FC = () => {
     });
   };
 
+  // Enforce called-only tapping whenever a digital caller is active
+  // (Card + Built-in Caller OR Player Card joined to a Live Caller Room)
+  const enforceCalledOnly = session.playMode === 'card-and-caller' || isJoinedPlayerRoom;
+  const activeCalledIds =
+    session.playMode === 'card-and-caller' ? session.calledIds : remoteCalledIds;
+
   const handleToggleCell = (index: number) => {
     soundEngine.unlock();
+    // Prevent excited double-taps from undoing the winning tile during the 650ms highlight
+    if (victoryPendingRef.current) return;
+
     const target = session.board[index];
     if (!target) return;
 
+    // Once the FREE star is coloured, keep it coloured (tapping again gives a joyful sparkle!)
+    if (target.isFree && target.marked) {
+      soundEngine.playMagicColour(true);
+      setLastMarkedIndex(index);
+      setLastMarkedNonce((n) => n + 1);
+      return;
+    }
+
     const nextMarked = !target.marked;
+
+    // Only allow colouring tiles that have actually been called (FREE star is always allowed)
+    if (nextMarked && enforceCalledOnly && !target.isFree) {
+      const hasBeenCalled = activeCalledIds.includes(target.itemId as CallableItemId);
+      if (!hasBeenCalled) {
+        const itemLabel = ITEM_MAP[target.itemId].label;
+        const msg =
+          activeCalledIds.length === 0
+            ? session.playMode === 'card-and-caller'
+              ? 'Tap Call Next Picture first!'
+              : 'Waiting for Caller to call pictures!'
+            : `Wait for ${itemLabel} to be called!`;
+        showLockedToast(msg, index);
+        return;
+      }
+    }
+
     const nextBoard: BingoCell[] = session.board.map((cell, i) =>
       i === index ? { ...cell, marked: nextMarked } : cell
     );
@@ -432,6 +528,7 @@ export const App: React.FC = () => {
       soundEngine.playMagicColour(target.isFree);
       setLastMarkedIndex(index);
       setLastMarkedNonce((n) => n + 1);
+      setLockedMessage(null);
     } else {
       soundEngine.playUnmark();
     }
@@ -441,30 +538,28 @@ export const App: React.FC = () => {
     if (winLine) {
       setWinningIndices(winLine);
       if (session.victoryDismissedForMode !== session.winMode && !showVictoryModal) {
-        if (victoryTimerRef.current !== null) {
-          window.clearTimeout(victoryTimerRef.current);
-        }
+        victoryPendingRef.current = true;
         const winnerName = session.playerName.trim() || 'Super Star';
-
-        // Notify the Host Caller immediately so the big screen celebrates too!
-        if (playerRoomRef.current) {
-          playerRoomRef.current.sendWin({
-            playerId,
-            name: winnerName,
-            character: session.character,
-            winMode: session.winMode,
-            cardId: session.cardId,
-            wonAt: Date.now(),
-          });
-        }
+        const winPayload: RoomWinner = {
+          playerId,
+          name: winnerName,
+          character: session.character,
+          winMode: session.winMode,
+          cardId: session.cardId,
+          wonAt: Date.now(),
+        };
 
         victoryTimerRef.current = window.setTimeout(() => {
+          victoryTimerRef.current = null;
+          victoryPendingRef.current = false;
           setShowVictoryModal(true);
           soundEngine.playVictoryFanfare();
+          // Notify Caller right as the Victory Modal pops so both screens celebrate together
+          playerRoomRef.current?.sendWin(winPayload);
           window.setTimeout(() => {
             soundEngine.speak(`Bingo! Amazing job, ${winnerName}!`, { rate: 0.96, pitch: 1.18 });
           }, 420);
-        }, 880);
+        }, 650);
       }
     } else {
       setWinningIndices([]);
@@ -472,11 +567,14 @@ export const App: React.FC = () => {
         window.clearTimeout(victoryTimerRef.current);
         victoryTimerRef.current = null;
       }
+      victoryPendingRef.current = false;
     }
 
     setSession((prev) => ({
       ...prev,
       board: nextBoard,
+      // If the player broke their winning line, allow celebrating again when they win next
+      victoryDismissedForMode: winLine ? prev.victoryDismissedForMode : null,
     }));
   };
 
@@ -485,13 +583,16 @@ export const App: React.FC = () => {
       window.clearTimeout(victoryTimerRef.current);
       victoryTimerRef.current = null;
     }
+    victoryPendingRef.current = false;
     const { board, cardId } = generateBingoBoard();
     soundEngine.playNewCallChime();
     setWinningIndices([]);
     setShowVictoryModal(false);
     setPendingConfirm(null);
     setLastMarkedIndex(null);
+    setLockedMessage(null);
     setRemoteNotice(null);
+    setNewRoundPrompt(false);
     setSession((prev) => ({
       ...prev,
       board,
@@ -522,6 +623,7 @@ export const App: React.FC = () => {
 
   const handleKeepColouring = () => {
     soundEngine.playTap();
+    victoryPendingRef.current = false;
     setShowVictoryModal(false);
     setSession((prev) => ({
       ...prev,
@@ -694,7 +796,7 @@ export const App: React.FC = () => {
 
         {session.playMode === 'player-card' && (
           <div className="player-card-stage">
-            {isJoinedPlayerRoom && (latestRemoteItem || remoteNotice) && (
+            {isJoinedPlayerRoom && (
               <div className="remote-caller-strip">
                 {latestRemoteItem ? (
                   <button
@@ -715,10 +817,28 @@ export const App: React.FC = () => {
                   </button>
                 ) : (
                   <div className="remote-caller-copy">
-                    <strong>Connected to Room {normalizedJoinCode}</strong>
+                    <small>Room {normalizedJoinCode}</small>
+                    <strong>
+                      {newRoundPrompt
+                        ? 'New round started!'
+                        : 'Waiting for Caller to call the first picture...'}
+                    </strong>
                   </div>
                 )}
-                {remoteNotice && <span className="remote-notice-chip">{remoteNotice}</span>}
+
+                <div className="remote-strip-actions">
+                  {newRoundPrompt && (
+                    <button
+                      type="button"
+                      className="remote-fresh-card-btn"
+                      onClick={handleNewCard}
+                    >
+                      <IconShuffle />
+                      <span>Fresh Card</span>
+                    </button>
+                  )}
+                  {remoteNotice && <span className="remote-notice-chip">{remoteNotice}</span>}
+                </div>
               </div>
             )}
 
@@ -731,6 +851,9 @@ export const App: React.FC = () => {
               winningIndices={winningIndices}
               lastMarkedIndex={lastMarkedIndex}
               lastMarkedNonce={lastMarkedNonce}
+              lockedShakeIndex={lockedShakeIndex}
+              lockedShakeNonce={lockedShakeNonce}
+              lockedMessage={lockedMessage}
               onToggleCell={handleToggleCell}
             />
           </div>
@@ -781,6 +904,9 @@ export const App: React.FC = () => {
                 winningIndices={winningIndices}
                 lastMarkedIndex={lastMarkedIndex}
                 lastMarkedNonce={lastMarkedNonce}
+                lockedShakeIndex={lockedShakeIndex}
+                lockedShakeNonce={lockedShakeNonce}
+                lockedMessage={lockedMessage}
                 onToggleCell={handleToggleCell}
               />
             </div>

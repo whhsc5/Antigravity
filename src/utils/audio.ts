@@ -146,6 +146,16 @@ class SoundEngine {
     this.playTone(460, now, 0.09, 'sine', 0.14, 240);
   }
 
+  /** Playful gentle "boop-boop" when tapping an uncalled picture */
+  public playLockedBoop(): void {
+    if (this.muted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.playTone(260, now, 0.08, 'triangle', 0.16, 200);
+    this.playTone(210, now + 0.09, 0.1, 'triangle', 0.14, 175);
+  }
+
   /** Crisp festive chime when a new item is called */
   public playNewCallChime(): void {
     if (this.muted) return;

@@ -100,4 +100,5 @@ export interface SavedSession {
   muted: boolean;
   autoCall: AutoCallInterval;
   victoryDismissedForMode: WinMode | null;
+  lastRoomCode?: string;
 }
